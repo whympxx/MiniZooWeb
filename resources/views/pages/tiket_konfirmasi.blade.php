@@ -36,8 +36,10 @@
     </div>
 
     <div class="flex flex-col sm:flex-row gap-3 mt-8 reveal">
-        @if ($order->status === 'pending')
+        @if ($order->status === 'pending' && $order->waktu_bayar === null)
             <a href="{{ route('tiket.bayar', $order) }}" class="btn-zoo sunset flex-1 text-lg">💳 Lanjut ke Pembayaran</a>
+        @elseif ($order->status === 'paid')
+            <a href="{{ route('tiket.eticket', $order) }}" class="btn-zoo sky flex-1 text-lg">📄 Lihat E-Tiket</a>
         @endif
         <a href="{{ route('tiket.create') }}" class="btn-zoo ghost flex-1">🎟️ Pesan Lagi</a>
         <a href="{{ route('tiket.riwayat') }}" class="btn-zoo ghost flex-1">📋 Riwayat</a>

@@ -272,6 +272,19 @@
                 });
         }
 
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatRupiah(amount) {
+            return 'Rp ' + Number(amount || 0).toLocaleString('id-ID');
+        }
+
         function renderOrdersTable() {
             const tbody = document.getElementById('ordersTableBody');
             tbody.innerHTML = '';
@@ -279,29 +292,38 @@
             allOrders.forEach((order, index) => {
                 const row = document.createElement('tr');
                 row.className = `hover:bg-gray-50 transition-colors duration-200 table-row-animate`;
-                row.style.animationDelay = `${index * 0.1}s`;
+                row.style.animationDelay = `${Math.min(index, 10) * 0.05}s`;
+                const totalPrice = order.total_price ?? (getCategoryPriceValue(order.kategori) * (order.jumlah || 1));
                 row.innerHTML = `
                     <td class="px-6 py-4 whitespace-nowrap">
-                        <input type="checkbox" class="order-checkbox enhanced-checkbox rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" value="${order.id}">
+                        <input type="checkbox" class="order-checkbox enhanced-checkbox rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" value="${Number(order.id)}" data-status="${escapeHtml(order.status)}">
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">#${order.id}</td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="text-sm font-medium text-gray-900">${order.nama}</div>
-                        <div class="text-sm text-gray-500">@${order.username}</div>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        <div>#${Number(order.id)}</div>
+                        <div class="text-xs font-mono text-gray-500">${escapeHtml(order.ticket_code || '')}</div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="text-sm text-gray-900">${order.kategori} - ${order.jumlah} tiket</div>
-                        <div class="text-sm text-gray-500">${getCategoryPrice(order.kategori)}</div>
+                        <div class="text-sm font-medium text-gray-900">${escapeHtml(order.nama)}</div>
+                        <div class="text-sm text-gray-500">@${escapeHtml(order.username || '-')}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm text-gray-900">${escapeHtml(order.kategori)} - ${Number(order.jumlah)} tiket</div>
+                        <div class="text-sm text-gray-500">${formatRupiah(totalPrice)}</div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full status-badge ${getStatusClass(order.status)}">
-                            ${order.status}
+                            ${escapeHtml(order.status)}
                         </span>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${order.tanggal}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${escapeHtml(order.tanggal)}</td>
                 `;
                 tbody.appendChild(row);
             });
+
+            // Reset seleksi setelah tabel dirender ulang
+            document.getElementById('selectAllCheckbox').checked = false;
+            selectedOrders = [];
+            updateActionButtons();
 
             // Add event listeners to checkboxes
             document.querySelectorAll('.order-checkbox').forEach(checkbox => {
@@ -309,13 +331,13 @@
             });
         }
 
-        function getCategoryPrice(kategori) {
+        function getCategoryPriceValue(kategori) {
             const prices = {
-                'dewasa': 'Rp {{ number_format(\App\Support\Settings::ticketPrice('dewasa'), 0, ',', '.') }}',
-                'anak': 'Rp {{ number_format(\App\Support\Settings::ticketPrice('anak'), 0, ',', '.') }}',
-                'keluarga': 'Rp {{ number_format(\App\Support\Settings::ticketPrice('keluarga'), 0, ',', '.') }}'
+                'dewasa': {{ (int) \App\Support\Settings::ticketPrice('dewasa') }},
+                'anak': {{ (int) \App\Support\Settings::ticketPrice('anak') }},
+                'keluarga': {{ (int) \App\Support\Settings::ticketPrice('keluarga') }}
             };
-            return prices[kategori] || 'Rp 0';
+            return prices[kategori] || 0;
         }
 
         function getStatusClass(status) {
@@ -355,9 +377,12 @@
         }
 
         function updateSelectedOrders() {
-            selectedOrders = Array.from(document.querySelectorAll('.order-checkbox:checked'))
-                .map(checkbox => parseInt(checkbox.value));
-            
+            const checkboxes = Array.from(document.querySelectorAll('.order-checkbox'));
+            selectedOrders = checkboxes
+                .filter(checkbox => checkbox.checked)
+                .map(checkbox => parseInt(checkbox.value, 10));
+
+            document.getElementById('selectAllCheckbox').checked = checkboxes.length > 0 && checkboxes.every(cb => cb.checked);
             updateActionButtons();
         }
 
@@ -393,10 +418,8 @@
         }
 
         function selectByStatus(status) {
-            document.querySelectorAll('.order-checkbox').forEach((checkbox, index) => {
-                if (allOrders[index] && allOrders[index].status === status) {
-                    checkbox.checked = true;
-                }
+            document.querySelectorAll('.order-checkbox').forEach(checkbox => {
+                checkbox.checked = checkbox.dataset.status === status;
             });
             updateSelectedOrders();
         }
@@ -442,6 +465,8 @@
             .then(data => {
                 hideStatus();
                 if (data.success) {
+                    document.getElementById('resultMessage').textContent = data.message;
+                    document.getElementById('resultsDisplay').classList.remove('hidden');
                     showNotification(data.message, 'success');
                     if (action === 'bulk_export' && data.download_url) {
                         showDownloadModal(data.download_url);

@@ -27,6 +27,16 @@
                 <a href="{{ route('tiket.riwayat') }}" class="btn-zoo flex-1">📋 Riwayat Pesanan</a>
             </div>
         </div>
+    @elseif (!empty($awaiting_confirmation))
+        <div class="zoo-card leafy max-w-xl mx-auto p-8 sm:p-10 text-center pop-in">
+            <div class="text-7xl float-animal">⏳</div>
+            <h1 class="section-title mt-6">Pembayaran Diterima!</h1>
+            <p class="section-sub mt-1">Pesanan #{{ $order_id }} ({{ $order->metode_pembayaran }}) sedang menunggu konfirmasi admin. Kamu akan menerima email setelah dikonfirmasi.</p>
+            <div class="flex flex-col sm:flex-row gap-3 mt-8">
+                <a href="{{ route('tiket.riwayat') }}" class="btn-zoo flex-1">📋 Lihat Riwayat Pesanan</a>
+                <a href="{{ route('dashboard') }}" class="btn-zoo ghost flex-1">🏕️ Ke Dashboard</a>
+            </div>
+        </div>
     @else
         <div class="text-center reveal">
             <span class="wood-sign">💳 Pembayaran</span>
@@ -61,10 +71,15 @@
                     <div class="zoo-alert error mb-5">⚠️ {{ $errors->first() }}</div>
                 @endif
 
-                @if ($order->status !== 'pending')
+                @if ($order->status !== 'pending' || $order->waktu_bayar !== null)
                     <div class="text-center py-6">
-                        <div class="text-5xl">🦉</div>
-                        <p class="font-bold text-green-900 mt-3">Pesanan ini sudah berstatus <span class="zoo-badge {{ $order->status }}">{{ $order->statusLabel() }}</span></p>
+                        <div class="text-5xl">{{ $order->status === 'pending' ? '⏳' : '🦉' }}</div>
+                        <p class="font-bold text-green-900 mt-3">
+                            Pesanan ini berstatus <span class="zoo-badge {{ $order->status }}">{{ $order->statusLabel() }}</span>
+                            @if ($order->status === 'pending' && $order->waktu_bayar !== null)
+                                — pembayaran via <strong>{{ $order->metode_pembayaran }}</strong> sedang diverifikasi admin.
+                            @endif
+                        </p>
                         <a href="{{ route('tiket.riwayat') }}" class="btn-zoo mt-6">📋 Kembali ke Riwayat</a>
                     </div>
                 @else

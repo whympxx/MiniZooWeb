@@ -66,7 +66,7 @@ class UserController extends Controller
             'username' => ['required', 'string', 'min:3', 'max:50', 'unique:users,username'],
             'email' => ['required', 'email', 'max:100', 'unique:users,email'],
             'phone' => ['nullable', 'regex:/^\d{10,20}$/'],
-            'password' => ['required', Password::min(6)],
+            'password' => ['required', Password::min(6)->mixedCase()->numbers()],
             'role' => ['required', Rule::in(['user', 'admin'])],
         ], [
             'username.unique' => 'Username sudah terdaftar',

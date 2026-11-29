@@ -28,6 +28,40 @@ class OrderController extends Controller
         ] + $this->statistics());
     }
 
+    /** Validasi e-tiket (check-in) berdasarkan kode tiket di pintu masuk. */
+    public function checkIn(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ticket_code' => ['required', 'string', 'max:30'],
+        ], ['ticket_code.required' => 'Masukkan kode tiket.']);
+
+        $order = Order::findByTicketCode($data['ticket_code']);
+        $back = redirect()->route('admin.orders');
+
+        if (! $order) {
+            return $back->with('error', "Kode tiket {$data['ticket_code']} tidak ditemukan.");
+        }
+
+        $code = $order->ticketCode();
+
+        if ($order->status !== 'paid') {
+            return $back->with('error', "Tiket {$code} belum dikonfirmasi/lunas (status: {$order->statusLabel()}).");
+        }
+
+        if ($order->checked_in_at) {
+            return $back->with('error', "Tiket {$code} sudah digunakan pada {$order->checked_in_at->format('d M Y H:i')}.");
+        }
+
+        if (! $order->tanggal->isToday()) {
+            return $back->with('error', "Tiket {$code} berlaku untuk tanggal {$order->tanggal->format('d M Y')}, bukan hari ini.");
+        }
+
+        $order->update(['checked_in_at' => now()]);
+        Log::info('Ticket checked in', ['admin' => $request->user()->id, 'order' => $order->id]);
+
+        return $back->with('success', "✅ Tiket {$code} valid — {$order->nama}, {$order->jumlah} tiket {$order->kategoriLabel()}. Check-in berhasil.");
+    }
+
     /** Konfirmasi / tolak / hapus satu pesanan. */
     public function action(Request $request): RedirectResponse
     {
@@ -40,7 +74,11 @@ class OrderController extends Controller
 
         switch ($data['action']) {
             case 'confirm_order':
-                $order->update(['status' => 'paid', 'waktu_bayar' => $order->waktu_bayar ?? now()]);
+                $order->update([
+                    'status' => 'paid',
+                    'metode_pembayaran' => $order->metode_pembayaran ?: 'Konfirmasi Admin',
+                    'waktu_bayar' => $order->waktu_bayar ?? now(),
+                ]);
                 $this->notifier->confirmed($order);
                 $message = "Pesanan #{$order->id} dikonfirmasi.";
                 break;
@@ -76,10 +114,13 @@ class OrderController extends Controller
         $orders = Order::with('user:id,username')->latest('waktu_pesan')->latest('id')->get()
             ->map(fn (Order $o) => [
                 'id' => $o->id,
+                'ticket_code' => $o->ticketCode(),
                 'username' => $o->user?->username,
                 'nama' => $o->nama,
                 'kategori' => $o->kategori,
                 'jumlah' => $o->jumlah,
+                'harga_satuan' => $o->pricePerTicket(),
+                'total_price' => $o->totalPrice(),
                 'status' => $o->status,
                 'tanggal' => $o->tanggal->format('Y-m-d'),
             ]);
@@ -111,7 +152,11 @@ class OrderController extends Controller
             case 'bulk_confirm':
                 $orders = $pending()->get();
                 $orders->each(function (Order $o) {
-                    $o->update(['status' => 'paid', 'waktu_bayar' => now()]);
+                    $o->update([
+                        'status' => 'paid',
+                        'metode_pembayaran' => $o->metode_pembayaran ?: 'Konfirmasi Admin',
+                        'waktu_bayar' => $o->waktu_bayar ?? now(),
+                    ]);
                     $this->notifier->confirmed($o);
                 });
 
@@ -192,7 +237,7 @@ class OrderController extends Controller
         if ($action === 'get_pending_count') {
             return response()->json([
                 'success' => true,
-                'total_pending' => Order::status('pending')->count(),
+                'total_pending' => Order::status('pending')->whereNotNull('waktu_bayar')->count(),
                 'pending_by_category' => Order::status('pending')->selectRaw('kategori, COUNT(*) as count')->groupBy('kategori')->get(),
             ]);
         }
@@ -205,14 +250,21 @@ class OrderController extends Controller
             ? $this->filteredQuery($request)->where('status', 'pending')->limit(max(1, (int) $request->input('max_orders', 50)))
             : Order::status('pending');
 
+        // Hanya pesanan yang sudah dibayar user (menunggu verifikasi) yang boleh dikonfirmasi otomatis
+        $query->whereNotNull('waktu_bayar');
+
         $orders = $query->oldest('waktu_pesan')->get();
         if ($orders->isEmpty()) {
-            return response()->json(['success' => false, 'message' => 'No pending orders found']);
+            return response()->json(['success' => false, 'message' => 'Tidak ada pesanan yang sudah dibayar dan menunggu verifikasi.']);
         }
 
         $confirmed = 0;
         foreach ($orders as $order) {
-            $order->update(['status' => 'paid', 'waktu_bayar' => now()]);
+            $order->update([
+                'status' => 'paid',
+                'metode_pembayaran' => $order->metode_pembayaran ?: 'Konfirmasi Admin',
+                'waktu_bayar' => $order->waktu_bayar ?? now(),
+            ]);
             $this->notifier->confirmed($order);
             $confirmed++;
         }
@@ -264,6 +316,7 @@ class OrderController extends Controller
             'total_orders' => Order::count(),
             'pending_orders' => Order::status('pending')->count(),
             'paid_orders' => Order::status('paid')->count(),
+            'total_tickets_sold' => (int) Order::status('paid')->sum('jumlah'),
             'failed_orders' => Order::status('failed')->count(),
             'total_revenue' => Order::paidRevenue(),
         ];

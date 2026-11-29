@@ -24,6 +24,14 @@
     @endunless
 
     <main class="flex-1 w-full">
+        @php $sys = \App\Support\Settings::get('system_settings'); @endphp
+        @auth
+            @if (!empty($sys['maintenance_mode']) && !View::hasSection('no-nav'))
+                <div class="max-w-6xl mx-auto px-4 pt-6">
+                    <div class="zoo-alert error">🚧 Sistem pemesanan tiket sedang dalam mode maintenance sementara.</div>
+                </div>
+            @endif
+        @endauth
         @if (session('success') || session('status'))
             <div class="max-w-6xl mx-auto px-4 pt-6">
                 <div class="zoo-alert success pop-in">✅ {{ session('success') ?? session('status') }}</div>
@@ -47,7 +55,6 @@
                 </div>
                 <div>
                     <div class="font-bold text-white mb-1">🕗 Jam Buka</div>
-                    @php $sys = \App\Support\Settings::get('system_settings'); @endphp
                     <p class="opacity-80">Setiap hari, {{ $sys['zoo_opening_hours'] }} – {{ $sys['zoo_closing_hours'] }} WIB</p>
                 </div>
                 <div class="md:text-right">

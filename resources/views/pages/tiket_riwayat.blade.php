@@ -42,12 +42,14 @@
                                 <div><div class="zoo-label">Dipesan</div><div class="font-bold">{{ $order->waktu_pesan?->format('d/m/Y H:i') ?? '-' }}</div></div>
                                 <div><div class="zoo-label">Total</div><div class="font-bold text-orange-600">Rp {{ number_format($order->totalPrice(), 0, ',', '.') }}</div></div>
                             </div>
-                            @if ($order->status === 'paid')
+                            @if ($order->status === 'paid' || $order->waktu_bayar !== null)
                                 <p class="text-xs font-semibold text-green-700 mt-3">💳 {{ $order->metode_pembayaran ?? '-' }} · dibayar {{ $order->waktu_bayar?->format('d/m/Y H:i') ?? '-' }}</p>
                             @endif
                             <div class="mt-4 flex flex-wrap gap-3">
-                                @if ($order->status === 'pending')
+                                @if ($order->status === 'pending' && $order->waktu_bayar === null)
                                     <a href="{{ route('tiket.bayar', $order) }}" class="btn-zoo sunset">💳 Lanjutkan Pembayaran</a>
+                                @elseif ($order->status === 'pending')
+                                    <span class="zoo-badge pending">⏳ Menunggu Konfirmasi Admin</span>
                                 @elseif ($order->status === 'paid')
                                     <a href="{{ route('tiket.eticket', $order) }}" class="btn-zoo sky">📄 Lihat E-Tiket</a>
                                 @endif

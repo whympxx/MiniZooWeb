@@ -45,11 +45,20 @@
 
             <form method="POST" action="{{ route('profil.update') }}" enctype="multipart/form-data" class="space-y-4">
                 @csrf
-                <div>
-                    <label class="zoo-label" for="username">Username</label>
-                    <div class="zoo-input-wrap">
-                        <span class="icon">🧑</span>
-                        <input id="username" type="text" name="username" value="{{ old('username', $user->username) }}" class="zoo-input">
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="zoo-label" for="username">Username</label>
+                        <div class="zoo-input-wrap">
+                            <span class="icon">🧑</span>
+                            <input id="username" type="text" name="username" value="{{ old('username', $user->username) }}" class="zoo-input" minlength="3" maxlength="50">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="zoo-label" for="phone">No. Telepon</label>
+                        <div class="zoo-input-wrap">
+                            <span class="icon">📱</span>
+                            <input id="phone" type="tel" name="phone" value="{{ old('phone', $user->phone) }}" class="zoo-input" placeholder="081234567890" pattern="\d{10,20}">
+                        </div>
                     </div>
                 </div>
                 <div class="grid sm:grid-cols-2 gap-4">

@@ -211,6 +211,9 @@
         const monthlyData = {{ Js::from($users_by_month) }};
         const ticketData = {{ Js::from($tickets_by_status) }};
 
+        const roleColors = { admin: '#8b5cf6', user: '#3b82f6' };
+        const ticketColors = { pending: '#f59e0b', paid: '#10b981', failed: '#ef4444' };
+
         // Users by Role Chart
         const roleCtx = document.getElementById('roleChart').getContext('2d');
         new Chart(roleCtx, {
@@ -219,12 +222,7 @@
                 labels: roleData.map(item => item.role.charAt(0).toUpperCase() + item.role.slice(1)),
                 datasets: [{
                     data: roleData.map(item => item.count),
-                    backgroundColor: [
-                        '#3b82f6',
-                        '#8b5cf6',
-                        '#10b981',
-                        '#f59e0b'
-                    ],
+                    backgroundColor: roleData.map(item => roleColors[item.role] || '#10b981'),
                     borderWidth: 2,
                     borderColor: '#ffffff'
                 }]
@@ -248,11 +246,7 @@
                 labels: statusData.map(item => item.is_active == 1 ? 'Active' : 'Inactive'),
                 datasets: [{
                     data: statusData.map(item => item.count),
-                    backgroundColor: [
-                        '#10b981',
-                        '#ef4444',
-                        '#f59e0b'
-                    ],
+                    backgroundColor: statusData.map(item => item.is_active == 1 ? '#10b981' : '#ef4444'),
                     borderWidth: 2,
                     borderColor: '#ffffff'
                 }]
@@ -274,7 +268,8 @@
             type: 'line',
             data: {
                 labels: monthlyData.map(item => {
-                    const date = new Date(item.month + '-01');
+                    const [year, month] = item.month.split('-').map(Number);
+                    const date = new Date(year, month - 1, 1);
                     return date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
                 }),
                 datasets: [{
@@ -315,12 +310,7 @@
                 datasets: [{
                     label: 'Orders',
                     data: ticketData.map(item => item.count),
-                    backgroundColor: [
-                        '#f59e0b',
-                        '#10b981',
-                        '#ef4444',
-                        '#3b82f6'
-                    ],
+                    backgroundColor: ticketData.map(item => ticketColors[item.status] || '#3b82f6'),
                     borderWidth: 0,
                     borderRadius: 8
                 }]

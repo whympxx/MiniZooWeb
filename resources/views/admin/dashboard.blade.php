@@ -10,7 +10,6 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="{{ asset('assets/css/admin-tailwind.css') }}">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         .notification {
             position: fixed;
@@ -124,12 +123,17 @@
 
         <!-- User Management Section -->
         <div class="bg-white rounded-xl shadow-lg overflow-hidden">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h2 class="text-2xl font-bold text-gray-800 flex items-center">
-                    <i class="fas fa-user-cog text-indigo-600 mr-3"></i>
-                    User Management
-                </h2>
-                <p class="text-gray-600 mt-1">Kelola semua pengguna dalam sistem</p>
+            <div class="px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800 flex items-center">
+                        <i class="fas fa-user-cog text-indigo-600 mr-3"></i>
+                        User Management
+                    </h2>
+                    <p class="text-gray-600 mt-1">Kelola semua pengguna dalam sistem</p>
+                </div>
+                <a href="{{ route('admin.admins.create') }}" class="inline-flex items-center bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition duration-300">
+                    <i class="fas fa-user-shield mr-2"></i>Buat Akun Admin
+                </a>
             </div>
 
             <!-- Search and Filter -->
@@ -207,9 +211,13 @@
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="flex items-center">
                                     <div class="flex-shrink-0 h-10 w-10">
-                                        <div class="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
-                                            <i class="fas fa-user text-indigo-600"></i>
-                                        </div>
+                                        @if ($user->profile_picture)
+                                            <img src="{{ $user->profilePictureUrl() }}" alt="" class="h-10 w-10 rounded-full object-cover">
+                                        @else
+                                            <div class="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
+                                                <i class="fas fa-user text-indigo-600"></i>
+                                            </div>
+                                        @endif
                                     </div>
                                     <div class="ml-4">
                                         <div class="text-sm font-medium text-gray-900">{{ $user['username'] }}</div>
@@ -344,7 +352,9 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
-                        <input type="password" name="password" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                        <input type="password" name="password" minlength="6" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                        <p class="text-xs text-gray-500 mt-1">Minimal 6 karakter, mengandung huruf besar, huruf kecil, dan angka.</p>
+                        <p class="text-xs text-gray-500 mt-1">Minimal 6 karakter.</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Role</label>
@@ -394,17 +404,18 @@
         document.getElementById('statusFilter').addEventListener('change', filterUsers);
 
         function filterUsers() {
-            const searchTerm = document.getElementById('searchUser').value.toLowerCase();
+            const searchTerm = document.getElementById('searchUser').value.toLowerCase().trim();
             const roleFilter = document.getElementById('roleFilter').value;
             const statusFilter = document.getElementById('statusFilter').value;
             const rows = document.querySelectorAll('.user-row');
 
             rows.forEach(row => {
-                const username = row.querySelector('td:first-child').textContent.toLowerCase();
+                const userCell = row.querySelector('td:nth-child(2)')?.textContent.toLowerCase() || '';
+                const emailCell = row.querySelector('td:nth-child(3)')?.textContent.toLowerCase() || '';
                 const role = row.dataset.role;
                 const status = row.dataset.status;
 
-                const matchesSearch = username.includes(searchTerm);
+                const matchesSearch = !searchTerm || userCell.includes(searchTerm) || emailCell.includes(searchTerm);
                 const matchesRole = !roleFilter || role === roleFilter;
                 const matchesStatus = !statusFilter || status === statusFilter;
 
@@ -413,8 +424,12 @@
                     row.classList.add('fade-in');
                 } else {
                     row.style.display = 'none';
+                    const cb = row.querySelector('.user-checkbox');
+                    if (cb) cb.checked = false;
                 }
             });
+            syncSelectAllState();
+            updateBulkButtons();
         }
 
         // Modal functions
@@ -502,7 +517,13 @@
         }
 
         function exportUserData() {
-            window.location.href = '{{ route('admin.users.export') }}';
+            const params = new URLSearchParams();
+            const role = document.getElementById('roleFilter').value;
+            const status = document.getElementById('statusFilter').value;
+            if (role) params.set('role', role);
+            if (status !== '') params.set('status', status);
+            const qs = params.toString();
+            window.location.href = '{{ route('admin.users.export') }}' + (qs ? '?' + qs : '');
         }
 
         function showAnalytics() {
@@ -529,9 +550,20 @@
             return Array.from(checkedBoxes).map(cb => cb.value);
         }
 
-        // Select all functionality
+        function getVisibleUserCheckboxes() {
+            return Array.from(userCheckboxes).filter(cb => cb.closest('.user-row')?.style.display !== 'none');
+        }
+
+        function syncSelectAllState() {
+            const visible = getVisibleUserCheckboxes();
+            const allChecked = visible.length > 0 && visible.every(cb => cb.checked);
+            selectAllCheckbox.checked = allChecked;
+            selectAllHeader.checked = allChecked;
+        }
+
+        // Select all functionality (hanya memilih baris yang sedang tampil)
         selectAllCheckbox.addEventListener('change', function() {
-            userCheckboxes.forEach(checkbox => {
+            getVisibleUserCheckboxes().forEach(checkbox => {
                 checkbox.checked = this.checked;
             });
             selectAllHeader.checked = this.checked;
@@ -539,7 +571,7 @@
         });
 
         selectAllHeader.addEventListener('change', function() {
-            userCheckboxes.forEach(checkbox => {
+            getVisibleUserCheckboxes().forEach(checkbox => {
                 checkbox.checked = this.checked;
             });
             selectAllCheckbox.checked = this.checked;
@@ -549,11 +581,7 @@
         // Individual checkbox change
         userCheckboxes.forEach(checkbox => {
             checkbox.addEventListener('change', function() {
-                const allChecked = Array.from(userCheckboxes).every(cb => cb.checked);
-                const anyChecked = Array.from(userCheckboxes).some(cb => cb.checked);
-                
-                selectAllCheckbox.checked = allChecked;
-                selectAllHeader.checked = allChecked;
+                syncSelectAllState();
                 updateBulkButtons();
             });
         });

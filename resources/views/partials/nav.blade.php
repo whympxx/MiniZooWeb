@@ -33,7 +33,10 @@
                 @endif
                 <span class="truncate" style="max-width: 8rem">{{ auth()->user()->username }}</span>
             </a>
-            <a href="{{ route('logout') }}" class="nav-link" title="Keluar">🚪 <span class="hidden md:inline">Keluar</span></a>
+            <form method="POST" action="{{ route('logout') }}" class="inline">
+                @csrf
+                <button type="submit" class="nav-link" title="Keluar">🚪 <span class="hidden md:inline">Keluar</span></button>
+            </form>
             <button type="button" class="xl:hidden nav-link text-xl" data-menu-toggle aria-expanded="false" aria-label="Menu">☰</button>
         </div>
     </div>
