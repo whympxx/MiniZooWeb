@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -38,19 +37,36 @@
         </div>
         @endif
 
+        <!-- Validation Errors -->
+        @if ($errors->any())
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg mb-6" role="alert">
+            <div class="flex items-start">
+                <i class="fas fa-exclamation-circle mr-2 mt-1"></i>
+                <div>
+                    <p class="font-semibold">Perubahan tidak disimpan:</p>
+                    <ul class="list-disc list-inside text-sm mt-1">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+        </div>
+        @endif
+
         <!-- Settings Navigation -->
         <div class="bg-white rounded-xl shadow-lg p-6 mb-8">
             <div class="flex flex-wrap gap-4">
-                <button onclick="showSection('ticket-prices')" class="settings-nav-btn active bg-indigo-600 text-white px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:bg-indigo-700 transform hover:scale-105">
+                <button type="button" onclick="showSection('ticket-prices', this)" data-section="ticket-prices" class="settings-nav-btn active bg-indigo-600 text-white px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:bg-indigo-700 transform hover:scale-105">
                     <i class="fas fa-ticket-alt mr-2"></i>Harga Tiket
                 </button>
-                <button onclick="showSection('system-settings')" class="settings-nav-btn bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:bg-gray-300 transform hover:scale-105">
+                <button type="button" onclick="showSection('system-settings', this)" data-section="system-settings" class="settings-nav-btn bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:bg-gray-300 transform hover:scale-105">
                     <i class="fas fa-cogs mr-2"></i>Pengaturan Sistem
                 </button>
-                <button onclick="showSection('notification-settings')" class="settings-nav-btn bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:bg-gray-300 transform hover:scale-105">
+                <button type="button" onclick="showSection('notification-settings', this)" data-section="notification-settings" class="settings-nav-btn bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:bg-gray-300 transform hover:scale-105">
                     <i class="fas fa-bell mr-2"></i>Notifikasi
                 </button>
-                <button onclick="showSection('backup-restore')" class="settings-nav-btn bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:bg-gray-300 transform hover:scale-105">
+                <button type="button" onclick="showSection('backup-restore', this)" data-section="backup-restore" class="settings-nav-btn bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:bg-gray-300 transform hover:scale-105">
                     <i class="fas fa-database mr-2"></i>Backup & Restore
                 </button>
             </div>
@@ -152,7 +168,7 @@
                                     <label class="block text-sm font-medium text-gray-700 mb-1">
                                         <i class="fas fa-robot mr-2 text-green-500"></i>Auto Konfirmasi Order
                                     </label>
-                                    <p class="text-sm text-gray-500">Otomatis konfirmasi pesanan tanpa perlu approval manual</p>
+                                    <p class="text-sm text-gray-500">Jika aktif, pesanan langsung dikonfirmasi setelah user membayar. Jika nonaktif, pembayaran menunggu verifikasi admin.</p>
                                 </div>
                                 <label class="switch">
                                     <input type="checkbox" name="auto_confirm_orders" {{ $system_settings['auto_confirm_orders'] ? 'checked' : '' }}>
@@ -232,10 +248,10 @@
                                     <label class="block text-sm font-medium text-gray-700 mb-1">
                                         <i class="fas fa-sms mr-2 text-green-500"></i>Notifikasi SMS
                                     </label>
-                                    <p class="text-sm text-gray-500">Aktifkan notifikasi melalui SMS</p>
+                                    <p class="text-sm text-gray-500">Belum tersedia &mdash; sistem belum terhubung ke penyedia SMS gateway</p>
                                 </div>
-                                <label class="switch">
-                                    <input type="checkbox" name="sms_notifications" {{ $notification_settings['sms_notifications'] ? 'checked' : '' }}>
+                                <label class="switch opacity-50 cursor-not-allowed" title="Belum tersedia">
+                                    <input type="checkbox" name="sms_notifications" disabled>
                                     <span class="slider round"></span>
                                 </label>
                             </div>
@@ -277,7 +293,7 @@
                                     <label class="block text-sm font-medium text-gray-700 mb-1">
                                         <i class="fas fa-chart-bar mr-2 text-purple-500"></i>Laporan Harian Email
                                     </label>
-                                    <p class="text-sm text-gray-500">Kirim laporan harian melalui email</p>
+                                    <p class="text-sm text-gray-500">Kirim ringkasan pesanan kemarin ke email semua admin setiap hari pukul 07:00 (memerlukan Laravel scheduler aktif)</p>
                                 </div>
                                 <label class="switch">
                                     <input type="checkbox" name="daily_report_email" {{ $notification_settings['daily_report_email'] ? 'checked' : '' }}>
@@ -314,7 +330,7 @@
                                 <i class="fas fa-download mr-2 text-green-500"></i>Buat Backup
                             </h3>
                             <p class="text-sm text-gray-600 mb-4">Buat backup database untuk keamanan data</p>
-                            <button onclick="createBackup()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
+                            <button type="button" onclick="createBackup(this)" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
                                 <i class="fas fa-download mr-2"></i>Buat Backup
                             </button>
                         </div>
@@ -324,8 +340,9 @@
                                 <i class="fas fa-upload mr-2 text-blue-500"></i>Restore Database
                             </h3>
                             <p class="text-sm text-gray-600 mb-4">Restore database dari file backup</p>
+                            <p class="text-xs text-red-600 mb-4"><i class="fas fa-exclamation-triangle mr-1"></i>Seluruh data saat ini akan ditimpa oleh isi file backup.</p>
                             <input type="file" id="backupFile" accept=".sql" class="hidden">
-                            <button onclick="document.getElementById('backupFile').click()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
+                            <button type="button" id="restoreButton" onclick="document.getElementById('backupFile').click()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
                                 <i class="fas fa-upload mr-2"></i>Pilih File
                             </button>
                         </div>
@@ -336,7 +353,19 @@
                             <i class="fas fa-history mr-2 text-gray-500"></i>Riwayat Backup
                         </h3>
                         <div class="bg-gray-50 rounded-lg p-4">
-                            <p class="text-sm text-gray-600">Fitur ini akan menampilkan riwayat backup yang tersedia</p>
+                            @forelse ($backups as $item)
+                                <div class="flex flex-wrap items-center justify-between gap-2 py-2 {{ $loop->last ? '' : 'border-b border-gray-200' }}">
+                                    <div>
+                                        <p class="text-sm font-mono font-semibold text-gray-800">{{ $item['filename'] }}</p>
+                                        <p class="text-xs text-gray-500">{{ $item['modified_at'] }} &middot; {{ $item['size'] }}</p>
+                                    </div>
+                                    <a href="{{ $item['download_url'] }}" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
+                                        <i class="fas fa-download mr-1"></i>Unduh
+                                    </a>
+                                </div>
+                            @empty
+                                <p class="text-sm text-gray-600">Belum ada file backup. Klik <strong>Buat Backup</strong> untuk membuat yang pertama.</p>
+                            @endforelse
                         </div>
                     </div>
                     
@@ -345,8 +374,8 @@
                             <i class="fas fa-robot mr-2 text-green-500"></i>Auto Konfirmasi Cepat
                         </h3>
                         <div class="bg-green-50 rounded-lg p-4">
-                            <p class="text-sm text-gray-600 mb-4">Konfirmasi otomatis semua pesanan yang menunggu konfirmasi</p>
-                            <button onclick="triggerAutoConfirmation()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
+                            <p class="text-sm text-gray-600 mb-4">Konfirmasi semua pesanan yang <strong>sudah dibayar</strong> dan masih menunggu verifikasi admin. Pesanan yang belum dibayar tidak ikut dikonfirmasi.</p>
+                            <button type="button" onclick="triggerAutoConfirmation(this)" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
                                 <i class="fas fa-play mr-2"></i>Jalankan Auto Konfirmasi
                             </button>
                         </div>
@@ -357,37 +386,46 @@
     </div>
 
     <script>
-        function showSection(sectionId) {
-            // Hide all sections
+        function showSection(sectionId, button) {
             document.querySelectorAll('.settings-section').forEach(section => {
                 section.classList.add('hidden');
             });
-            
-            // Show selected section
             document.getElementById(sectionId).classList.remove('hidden');
-            
-            // Update navigation buttons
+
             document.querySelectorAll('.settings-nav-btn').forEach(btn => {
                 btn.classList.remove('bg-indigo-600', 'text-white');
                 btn.classList.add('bg-gray-200', 'text-gray-700');
             });
-            
-            // Highlight active button
-            event.target.classList.remove('bg-gray-200', 'text-gray-700');
-            event.target.classList.add('bg-indigo-600', 'text-white');
+
+            // Pakai elemen tombol (bukan event.target) agar klik pada ikon <i> tetap menandai <button>
+            const active = button || document.querySelector(`.settings-nav-btn[data-section="${sectionId}"]`);
+            if (active) {
+                active.classList.remove('bg-gray-200', 'text-gray-700');
+                active.classList.add('bg-indigo-600', 'text-white');
+            }
         }
-        
-        function createBackup() {
-            // Show loading state
-            const button = event.target;
+
+        // Buka kembali tab yang baru disubmit (mis. saat ada error validasi di Pengaturan Sistem)
+        @php
+            $activeSection = match (old('action', session('active_section'))) {
+                'update_system_settings' => 'system-settings',
+                'update_notification_settings' => 'notification-settings',
+                default => null,
+            };
+        @endphp
+        @if ($activeSection)
+            showSection('{{ $activeSection }}');
+        @endif
+
+        function createBackup(button) {
+            if (button.disabled) return;
             const originalText = button.innerHTML;
-            button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Creating...';
+            button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Membuat...';
             button.disabled = true;
-            
-            // Send backup request
+
             const formData = new FormData();
             formData.append('action', 'create_backup');
-            
+
             fetch('{{ route('admin.settings.backup') }}', {
                 method: 'POST',
                 body: formData
@@ -396,11 +434,8 @@
             .then(data => {
                 if (data.success) {
                     alert(`Backup berhasil dibuat!\n\nFile: ${data.filename}\nSize: ${data.size}`);
-                    
-                    // Auto download the backup
-                    setTimeout(() => {
-                        window.open(data.download_url, '_blank');
-                    }, 1000);
+                    window.open(data.download_url, '_blank');
+                    window.location.reload();
                 } else {
                     alert('Gagal membuat backup: ' + data.message);
                 }
@@ -409,19 +444,61 @@
                 alert('Error: ' + error.message);
             })
             .finally(() => {
-                // Restore button state
                 button.innerHTML = originalText;
                 button.disabled = false;
             });
         }
-        
-        function triggerAutoConfirmation() {
-            if (!confirm('Apakah Anda yakin ingin mengkonfirmasi otomatis semua pesanan yang menunggu? Tindakan ini akan mengkonfirmasi semua pesanan pending.')) {
+
+        document.getElementById('backupFile').addEventListener('change', function () {
+            const input = this;
+            const file = input.files[0];
+            if (!file) return;
+
+            if (!file.name.toLowerCase().endsWith('.sql')) {
+                alert('File harus berformat .sql');
+                input.value = '';
                 return;
             }
-            
+
+            if (!confirm(`Restore database dari "${file.name}"?\n\nSemua data saat ini (user, pesanan, pengaturan) akan ditimpa. Tindakan ini tidak dapat dibatalkan.`)) {
+                input.value = '';
+                return;
+            }
+
+            const button = document.getElementById('restoreButton');
+            const originalText = button.innerHTML;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Me-restore...';
+            button.disabled = true;
+
+            const formData = new FormData();
+            formData.append('backup_file', file);
+
+            fetch('{{ route('admin.settings.restore') }}', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message || (data.success ? 'Database berhasil di-restore!' : 'Restore gagal.'));
+                if (data.success) window.location.reload();
+            })
+            .catch(error => {
+                alert('Error: ' + error.message);
+            })
+            .finally(() => {
+                button.innerHTML = originalText;
+                button.disabled = false;
+                input.value = '';
+            });
+        });
+
+        function triggerAutoConfirmation(button) {
+            if (button.disabled) return;
+            if (!confirm('Konfirmasi semua pesanan yang sudah dibayar dan menunggu verifikasi admin?')) {
+                return;
+            }
+
             // Show loading state
-            const button = event.target;
             const originalText = button.innerHTML;
             button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Memproses...';
             button.disabled = true;

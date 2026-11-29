@@ -13,9 +13,11 @@ class Order extends Model
     use HasFactory;
 
     public const CREATED_AT = 'waktu_pesan';
+
     public const UPDATED_AT = null;
 
     public const KATEGORI = ['dewasa', 'anak', 'keluarga'];
+
     public const STATUS = ['pending', 'paid', 'failed'];
 
     public const STATUS_LABELS = [
@@ -41,6 +43,7 @@ class Order extends Model
         'status',
         'metode_pembayaran',
         'waktu_bayar',
+        'checked_in_at',
     ];
 
     protected function casts(): array
@@ -51,6 +54,7 @@ class Order extends Model
             'harga_satuan' => 'integer',
             'waktu_pesan' => 'datetime',
             'waktu_bayar' => 'datetime',
+            'checked_in_at' => 'datetime',
         ];
     }
 
@@ -72,7 +76,27 @@ class Order extends Model
 
     public function statusLabel(): string
     {
+        if ($this->status === 'pending' && $this->waktu_bayar === null) {
+            return 'Menunggu Pembayaran';
+        }
+
         return self::STATUS_LABELS[$this->status] ?? ucfirst((string) $this->status);
+    }
+
+    /** Cari pesanan dari kode tiket "ZOO-000123" (atau ID angka saja). */
+    public static function findByTicketCode(string $code): ?self
+    {
+        $code = strtoupper(trim($code));
+        if (! preg_match('/^(?:ZOO-?)?0*(\d+)$/', $code, $m)) {
+            return null;
+        }
+
+        return self::find((int) $m[1]);
+    }
+
+    public function ticketCode(): string
+    {
+        return 'ZOO-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
     }
 
     public function kategoriLabel(): string

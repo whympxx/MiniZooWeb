@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use App\Models\User;
+use App\Services\DatabaseBackup;
 use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -65,8 +67,13 @@ class AdminTest extends TestCase
 
     public function test_add_user_and_bulk_actions(): void
     {
+        // Aturan password sama dengan registrasi: wajib huruf besar, kecil, dan angka
         $this->postJson(route('admin.users.store'), [
-            'username' => 'baru', 'email' => 'baru@example.com', 'password' => 'secret12', 'role' => 'user',
+            'username' => 'lemah', 'email' => 'lemah@example.com', 'password' => 'secret12', 'role' => 'user',
+        ])->assertJsonPath('success', false);
+
+        $this->postJson(route('admin.users.store'), [
+            'username' => 'baru', 'email' => 'baru@example.com', 'password' => 'Secret12', 'role' => 'user',
         ])->assertJsonPath('success', true);
 
         $ids = User::where('role', 'user')->pluck('id')->all();
@@ -116,14 +123,73 @@ class AdminTest extends TestCase
     public function test_auto_confirm_and_backup(): void
     {
         Storage::fake('local');
-        Order::factory()->count(3)->create();
+        Order::factory()->count(3)->create(['metode_pembayaran' => 'E-Wallet', 'waktu_bayar' => now()]);
+        $unpaid = Order::factory()->create(['waktu_bayar' => null]);
 
+        // Hanya pesanan yang sudah dibayar yang dikonfirmasi otomatis
         $this->postJson(route('admin.orders.auto-confirm'), ['action' => 'auto_confirm_all'])
             ->assertJsonPath('confirmed', 3);
-        $this->assertSame(0, Order::status('pending')->count());
+        $this->assertSame(1, Order::status('pending')->count());
+        $this->assertSame('pending', $unpaid->fresh()->status);
 
         $backup = $this->postJson(route('admin.settings.backup'))->assertJsonPath('success', true);
         $this->get($backup->json('download_url'))->assertOk();
+
+        // Riwayat backup tampil di halaman settings
+        $this->get('/admin/settings')->assertSee($backup->json('filename'));
+    }
+
+    public function test_restore_database_from_backup(): void
+    {
+        Storage::fake('local');
+        $order = Order::factory()->create(['nama' => 'Sebelum Backup']);
+
+        $filename = $this->postJson(route('admin.settings.backup'))->json('filename');
+        $sql = Storage::disk('local')->get(DatabaseBackup::BACKUP_DIR.'/'.$filename);
+
+        $order->update(['nama' => 'Sesudah Backup']);
+
+        $file = UploadedFile::fake()->createWithContent('restore.sql', $sql);
+        $this->post(route('admin.settings.restore'), ['backup_file' => $file], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('success', true);
+
+        $this->assertSame('Sebelum Backup', $order->fresh()->nama);
+
+        $bad = UploadedFile::fake()->createWithContent('x.txt', 'hello');
+        $this->post(route('admin.settings.restore'), ['backup_file' => $bad], ['Accept' => 'application/json'])
+            ->assertStatus(422);
+    }
+
+    public function test_settings_validation_errors_are_shown(): void
+    {
+        $this->from('/admin/settings')->followingRedirects()->post(route('admin.settings.update'), [
+            'action' => 'update_system_settings', 'max_tickets_per_order' => 150,
+            'zoo_opening_hours' => '17:00', 'zoo_closing_hours' => '08:00',
+        ])->assertSee('Maksimal tiket per order tidak boleh lebih dari 100.')
+            ->assertSee('Jam tutup harus lebih lambat dari jam buka.');
+    }
+
+    public function test_ticket_check_in(): void
+    {
+        $order = Order::factory()->create([
+            'status' => 'paid', 'tanggal' => today(), 'waktu_bayar' => now(), 'metode_pembayaran' => 'E-Wallet',
+        ]);
+        $code = $order->ticketCode();
+
+        $this->post(route('admin.orders.check-in'), ['ticket_code' => strtolower($code)])->assertSessionHas('success');
+        $this->assertNotNull($order->fresh()->checked_in_at);
+
+        // Tiket tidak bisa dipakai dua kali
+        $this->post(route('admin.orders.check-in'), ['ticket_code' => $code])->assertSessionHas('error');
+
+        $future = Order::factory()->create(['status' => 'paid', 'tanggal' => today()->addDay()]);
+        $this->post(route('admin.orders.check-in'), ['ticket_code' => $future->ticketCode()])->assertSessionHas('error');
+        $this->assertNull($future->fresh()->checked_in_at);
+
+        $pending = Order::factory()->create(['status' => 'pending', 'tanggal' => today()]);
+        $this->post(route('admin.orders.check-in'), ['ticket_code' => $pending->ticketCode()])->assertSessionHas('error');
+
+        $this->post(route('admin.orders.check-in'), ['ticket_code' => 'ZOO-999999'])->assertSessionHas('error');
     }
 
     public function test_settings_are_persisted_and_used_for_new_orders(): void

@@ -29,10 +29,9 @@
 
 @section('content')
 @php
-    $weekly = [['Sen', 1200], ['Sel', 1500], ['Rab', 1100], ['Kam', 1800], ['Jum', 2000], ['Sab', 2500], ['Min', 2240]];
-    $max = max(array_column($weekly, 1));
+    $max = max(1, ...array_column($weekly, 1));
     $colors = [['#86efac', '#16a34a'], ['#fde68a', '#f59e0b'], ['#7dd3fc', '#0284c7'], ['#fdba74', '#ea580c'], ['#c4b5fd', '#7c3aed'], ['#f9a8d4', '#db2777'], ['#5eead4', '#0d9488']];
-    $collection = [['🦁', 'Mamalia', 42, '#f59e0b'], ['🦜', 'Burung', 28, '#16a34a'], ['🐊', 'Reptil', 11, '#0284c7'], ['🐠', 'Akuatik', 6, '#db2777']];
+    $collection = [['🦁', 'Mamalia', 86, '#f59e0b'], ['🦜', 'Burung', 64, '#16a34a'], ['🐊', 'Reptil', 34, '#0284c7'], ['🐠', 'Akuatik', 26, '#db2777']];
     $total = array_sum(array_column($collection, 2));
 @endphp
 
@@ -43,7 +42,7 @@
     </div>
 
     <section class="grid md:grid-cols-3 gap-6 mt-8">
-        @foreach ([['🦓', 'Pengunjung Bulan Ini', '12340', ''], ['🦒', 'Koleksi Hewan', (string) $total, ' ekor'], ['⭐', 'Rating Pengunjung', '4.8', '/5']] as $i => [$icon, $label, $value, $suffix])
+        @foreach ([['🎟️', 'Tiket Terjual Bulan Ini', (string) $monthly_tickets, ' tiket'], ['🦒', 'Koleksi Satwa', (string) $total, '+ spesies'], ['🗓️', 'Jadwal Kunjungan Aktif', (string) $upcoming_tickets, ' tiket']] as $i => [$icon, $label, $value, $suffix])
             <div class="zoo-card stat-3d reveal" data-delay="{{ $i + 1 }}" data-tilt="12">
                 <div class="pop"><span class="stat-icon float-animal" style="font-size: 3rem; animation-delay: -{{ $i }}s">{{ $icon }}</span></div>
                 <div class="stat-value pop-sm" style="font-size: 2.4rem" data-count="{{ $value }}" data-suffix="{{ $suffix }}">{{ $value }}{{ $suffix }}</div>
@@ -54,12 +53,12 @@
 
     <section class="grid lg:grid-cols-3 gap-6 mt-8">
         <div class="zoo-card p-6 lg:col-span-2 reveal">
-            <h2 class="font-display text-2xl font-bold text-green-900">📈 Pengunjung Mingguan</h2>
-            <p class="section-sub text-sm">Jumlah pengunjung per hari minggu ini</p>
+            <h2 class="font-display text-2xl font-bold text-green-900">📈 Distribusi Kunjungan per Hari</h2>
+            <p class="section-sub text-sm">Berdasarkan {{ number_format($total_tickets_sold, 0, ',', '.') }} tiket lunas terdaftar</p>
             <div class="chart3d mt-4">
                 @foreach ($weekly as $i => [$day, $count])
                     <div class="bar-col">
-                        <div class="bar3d" style="--h: {{ round($count / $max * 88) }}%; --c1: {{ $colors[$i][0] }}; --c2: {{ $colors[$i][1] }}; transition-delay: {{ $i * 0.1 }}s">
+                        <div class="bar3d" style="--h: {{ $count > 0 ? max(8, round($count / $max * 88)) : 4 }}%; --c1: {{ $colors[$i][0] }}; --c2: {{ $colors[$i][1] }}; transition-delay: {{ $i * 0.1 }}s">
                             <span class="val">{{ number_format($count, 0, ',', '.') }}</span>
                         </div>
                         <div class="bar-label">{{ $day }}</div>

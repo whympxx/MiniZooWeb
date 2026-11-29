@@ -4,6 +4,7 @@
         ['admin.analytics', '📈', 'Analytics'],
         ['admin.orders', '🎟️', 'Tiket'],
         ['admin.orders.bulk-page', '🧺', 'Aksi Massal'],
+        ['admin.admins.create', '🛡️', 'Tambah Admin'],
         ['admin.settings', '⚙️', 'Pengaturan'],
     ];
 @endphp
@@ -23,7 +24,10 @@
 
         <div class="flex items-center gap-2">
             <span class="hidden sm:inline nav-link" style="cursor: default">🧢 {{ auth()->user()->username }}</span>
-            <a href="{{ route('logout') }}" class="nav-link">🚪 <span class="hidden md:inline">Keluar</span></a>
+            <form method="POST" action="{{ route('logout') }}" class="inline">
+                @csrf
+                <button type="submit" class="nav-link">🚪 <span class="hidden md:inline">Keluar</span></button>
+            </form>
             <button type="button" class="xl:hidden nav-link text-xl" data-menu-toggle aria-expanded="false" aria-label="Menu">☰</button>
         </div>
     </div>

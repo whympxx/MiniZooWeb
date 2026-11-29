@@ -20,7 +20,7 @@ class Settings
         ],
         'system_settings' => [
             'maintenance_mode' => false,
-            'auto_confirm_orders' => false,
+            'auto_confirm_orders' => true,
             'max_tickets_per_order' => 10,
             'zoo_opening_hours' => '08:00',
             'zoo_closing_hours' => '17:00',
@@ -51,6 +51,13 @@ class Settings
     {
         Setting::updateOrCreate(['key' => $group], ['value' => $value]);
         Cache::forget("settings.$group");
+    }
+
+    public static function clearCache(): void
+    {
+        foreach (array_keys(self::DEFAULTS) as $group) {
+            Cache::forget("settings.$group");
+        }
     }
 
     public static function all(): array

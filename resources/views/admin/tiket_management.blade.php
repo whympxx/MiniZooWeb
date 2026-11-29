@@ -34,6 +34,21 @@
             <p class="text-gray-600 text-lg">Kelola dan konfirmasi pesanan tiket dari pengguna</p>
         </div>
 
+        <!-- Validasi E-Tiket (Check-in) -->
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-8">
+            <h2 class="text-lg font-bold text-gray-800 mb-1"><i class="fas fa-qrcode text-indigo-500 mr-2"></i>Validasi E-Tiket (Check-in)</h2>
+            <p class="text-sm text-gray-600 mb-4">Masukkan atau scan kode tiket pengunjung (contoh: ZOO-000123). Hanya tiket lunas untuk tanggal hari ini yang dapat check-in, dan setiap tiket hanya bisa dipakai sekali.</p>
+            <form method="POST" action="{{ route('admin.orders.check-in') }}" class="flex flex-col sm:flex-row gap-3">
+                @csrf
+                <input type="text" name="ticket_code" value="{{ old('ticket_code') }}" required autocomplete="off" placeholder="ZOO-000123"
+                       class="flex-1 px-4 py-2 border border-gray-300 rounded-lg font-mono uppercase focus:ring-2 focus:ring-indigo-500">
+                <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium">
+                    <i class="fas fa-check mr-2"></i>Validasi
+                </button>
+            </form>
+            @error('ticket_code')<p class="text-sm text-red-600 mt-2">{{ $message }}</p>@enderror
+        </div>
+
         <!-- Statistics Cards -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
             <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-blue-500 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
@@ -114,7 +129,7 @@
                         <input type="text" id="searchOrder" placeholder="Cari pesanan..." 
                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent search-input">
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                         <select id="statusFilter" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
                             <option value="">Semua Status</option>
                             <option value="pending">Menunggu Konfirmasi</option>
@@ -127,6 +142,8 @@
                             <option value="anak">Anak-anak</option>
                             <option value="keluarga">Keluarga</option>
                         </select>
+                        <input type="date" id="dateFromFilter" title="Dari tanggal kunjungan" class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                        <input type="date" id="dateToFilter" title="Sampai tanggal kunjungan" class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
                     </div>
                 </div>
                 
@@ -178,12 +195,14 @@
                         @endphp
                         <tr class="hover:bg-gray-50 transition-colors duration-200 order-row" 
                             data-status="{{ $order['status'] }}" 
-                            data-category="{{ $order['kategori'] }}">
+                            data-category="{{ $order['kategori'] }}"
+                            data-date="{{ $order['tanggal']->format('Y-m-d') }}">
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <input type="checkbox" class="order-checkbox rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" value="{{ $order['id'] }}">
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="text-sm font-medium text-gray-900">#{{ $order['id'] }}</div>
+                                <div class="text-xs font-mono text-gray-500">{{ $order->ticketCode() }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="flex items-center">
@@ -208,37 +227,11 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full 
-                                    @php
-
-                                    switch($order['status']) {
-                                        case 'pending':
-                                            echo 'bg-yellow-100 text-yellow-800';
-                                            break;
-                                        case 'paid':
-                                            echo 'bg-green-100 text-green-800';
-                                            break;
-                                        case 'failed':
-                                            echo 'bg-red-100 text-red-800';
-                                            break;
-                                    }
-                                    
-@endphp">
-                                    @php
-
-                                    switch($order['status']) {
-                                        case 'pending':
-                                            echo 'Menunggu Konfirmasi';
-                                            break;
-                                        case 'paid':
-                                            echo 'Dikonfirmasi';
-                                            break;
-                                        case 'failed':
-                                            echo 'Ditolak';
-                                            break;
-                                    }
-                                    
-@endphp
+                                    {{ $order->statusLabel() }}
                                 </span>
+                                @if ($order->checked_in_at)
+                                    <div class="text-xs text-blue-700 font-semibold mt-1" title="{{ $order->checked_in_at->format('d M Y H:i') }}"><i class="fas fa-door-open mr-1"></i>Sudah check-in</div>
+                                @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="text-sm font-medium text-gray-900">Rp {{ number_format($total_price, 0, ',', '.') }}</div>
@@ -290,7 +283,7 @@
                     <h3 class="ml-3 text-lg font-semibold text-gray-800">Export Data</h3>
                 </div>
                 <p class="text-gray-600 mb-4">Export data pesanan dalam format CSV atau Excel</p>
-                <button onclick="exportOrderData()" class="w-full bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg transition duration-300">
+                <button onclick="exportOrderData(this)" class="w-full bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg transition duration-300">
                     <i class="fas fa-download mr-2"></i>Export Orders
                 </button>
             </div>
@@ -366,28 +359,39 @@
         document.getElementById('searchOrder').addEventListener('input', filterOrders);
         document.getElementById('statusFilter').addEventListener('change', filterOrders);
         document.getElementById('categoryFilter').addEventListener('change', filterOrders);
+        document.getElementById('dateFromFilter').addEventListener('change', filterOrders);
+        document.getElementById('dateToFilter').addEventListener('change', filterOrders);
 
         function filterOrders() {
-            const searchTerm = document.getElementById('searchOrder').value.toLowerCase();
+            const searchTerm = document.getElementById('searchOrder').value.toLowerCase().trim();
             const statusFilter = document.getElementById('statusFilter').value;
             const categoryFilter = document.getElementById('categoryFilter').value;
+            const dateFrom = document.getElementById('dateFromFilter').value;
+            const dateTo = document.getElementById('dateToFilter').value;
             const rows = document.querySelectorAll('.order-row');
 
             rows.forEach(row => {
                 const orderText = row.textContent.toLowerCase();
                 const status = row.dataset.status;
                 const category = row.dataset.category;
+                const date = row.dataset.date || '';
 
-                const matchesSearch = orderText.includes(searchTerm);
+                const matchesSearch = !searchTerm || orderText.includes(searchTerm);
                 const matchesStatus = !statusFilter || status === statusFilter;
                 const matchesCategory = !categoryFilter || category === categoryFilter;
+                const matchesFrom = !dateFrom || date >= dateFrom;
+                const matchesTo = !dateTo || date <= dateTo;
 
-                if (matchesSearch && matchesStatus && matchesCategory) {
+                if (matchesSearch && matchesStatus && matchesCategory && matchesFrom && matchesTo) {
                     row.style.display = '';
                 } else {
                     row.style.display = 'none';
+                    const cb = row.querySelector('.order-checkbox');
+                    if (cb) cb.checked = false;
                 }
             });
+            syncOrderSelectAll();
+            updateBulkButtons();
         }
 
         // Modal functions
@@ -475,7 +479,7 @@
                 });
         }
 
-        function exportOrderData() {
+        function exportOrderData(button) {
             // Get current filters
             const statusFilter = document.getElementById('statusFilter').value;
             const categoryFilter = document.getElementById('categoryFilter').value;
@@ -483,7 +487,6 @@
             const dateToFilter = document.getElementById('dateToFilter')?.value || '';
             
             // Show loading state
-            const button = event.target;
             const originalText = button.innerHTML;
             button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Exporting...';
             button.disabled = true;
@@ -546,7 +549,7 @@
                                 </div>
                                 <div class="bg-green-50 p-4 rounded-lg">
                                     <h4 class="text-sm font-medium text-green-600">Tiket Terjual</h4>
-                                    <p class="text-2xl font-bold text-green-800">{{ $paid_orders }}</p>
+                                    <p class="text-2xl font-bold text-green-800">{{ $total_tickets_sold }} <span class="text-sm font-normal text-green-700">({{ $paid_orders }} pesanan)</span></p>
                                 </div>
                                 <div class="bg-yellow-50 p-4 rounded-lg">
                                     <h4 class="text-sm font-medium text-yellow-600">Menunggu Konfirmasi</h4>
@@ -554,7 +557,7 @@
                                 </div>
                             </div>
                             <div class="flex justify-end space-x-3">
-                                <button onclick="exportReport()" class="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg transition duration-300">
+                                <button onclick="exportReport(this)" class="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg transition duration-300">
                                     <i class="fas fa-download mr-2"></i>Export Laporan
                                 </button>
                                 <button onclick="this.closest('.fixed').remove()" class="bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 px-4 rounded-lg transition duration-300">
@@ -568,9 +571,8 @@
             document.body.appendChild(modal);
         }
 
-        function exportReport() {
+        function exportReport(button) {
             // Show loading state
-            const button = event.target;
             const originalText = button.innerHTML;
             button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Exporting...';
             button.disabled = true;
@@ -632,9 +634,20 @@
             return Array.from(checkedBoxes).map(cb => cb.value);
         }
 
-        // Select all functionality
+        function getVisibleOrderCheckboxes() {
+            return Array.from(orderCheckboxes).filter(cb => cb.closest('.order-row')?.style.display !== 'none');
+        }
+
+        function syncOrderSelectAll() {
+            const visible = getVisibleOrderCheckboxes();
+            const allChecked = visible.length > 0 && visible.every(cb => cb.checked);
+            selectAllCheckbox.checked = allChecked;
+            selectAllHeader.checked = allChecked;
+        }
+
+        // Select all functionality (hanya memilih baris yang sedang tampil)
         selectAllCheckbox.addEventListener('change', function() {
-            orderCheckboxes.forEach(checkbox => {
+            getVisibleOrderCheckboxes().forEach(checkbox => {
                 checkbox.checked = this.checked;
             });
             selectAllHeader.checked = this.checked;
@@ -642,7 +655,7 @@
         });
 
         selectAllHeader.addEventListener('change', function() {
-            orderCheckboxes.forEach(checkbox => {
+            getVisibleOrderCheckboxes().forEach(checkbox => {
                 checkbox.checked = this.checked;
             });
             selectAllCheckbox.checked = this.checked;
@@ -652,11 +665,7 @@
         // Individual checkbox change
         orderCheckboxes.forEach(checkbox => {
             checkbox.addEventListener('change', function() {
-                const allChecked = Array.from(orderCheckboxes).every(cb => cb.checked);
-                const anyChecked = Array.from(orderCheckboxes).some(cb => cb.checked);
-                
-                selectAllCheckbox.checked = allChecked;
-                selectAllHeader.checked = allChecked;
+                syncOrderSelectAll();
                 updateBulkButtons();
             });
         });

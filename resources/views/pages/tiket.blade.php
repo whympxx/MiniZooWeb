@@ -21,6 +21,12 @@
     <div class="grid lg:grid-cols-5 gap-8 mt-8 items-start">
         <form method="POST" action="{{ route('tiket.store') }}" class="zoo-card leafy p-6 sm:p-8 lg:col-span-3 space-y-5 reveal" autocomplete="off" id="ticketForm">
             @csrf
+            @if (!empty($maintenanceMode))
+                <div class="zoo-alert error">
+                    <div>🚧</div>
+                    <div>Pemesanan tiket sedang ditutup sementara karena sistem dalam mode maintenance. Silakan coba lagi nanti.</div>
+                </div>
+            @endif
             @if ($errors->any())
                 <div class="zoo-alert error">
                     <div>⚠️</div>
@@ -82,7 +88,9 @@
                 <span class="font-display text-2xl font-bold text-orange-600" id="totalPrice">Rp 0</span>
             </div>
 
-            <button type="submit" class="btn-zoo sunset w-full text-lg">🦁 Pesan Sekarang</button>
+            <button type="submit" class="btn-zoo sunset w-full text-lg" @disabled(!empty($maintenanceMode))>
+                {{ !empty($maintenanceMode) ? '🚧 Pemesanan Ditutup Sementara' : '🦁 Pesan Sekarang' }}
+            </button>
         </form>
 
         {{-- Pratinjau tiket 3D --}}

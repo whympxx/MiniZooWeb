@@ -14,10 +14,13 @@ class TicketController extends Controller
 {
     public function create(Request $request): View
     {
+        $sys = Settings::get('system_settings');
+
         return view('pages.tiket', [
             'user' => $request->user(),
             'prices' => Settings::get('ticket_prices'),
-            'maxTickets' => (int) Settings::get('system_settings')['max_tickets_per_order'],
+            'maxTickets' => (int) $sys['max_tickets_per_order'],
+            'maintenanceMode' => (bool) $sys['maintenance_mode'],
         ]);
     }
 
@@ -63,6 +66,7 @@ class TicketController extends Controller
             'order' => $order,
             'order_id' => $order->id,
             'success' => session('paid', false),
+            'awaiting_confirmation' => session('awaiting_confirmation', false),
             'error' => session('error'),
         ]);
     }
@@ -75,21 +79,27 @@ class TicketController extends Controller
             'metode' => ['required', Rule::in(['Transfer Bank', 'E-Wallet', 'Kartu Kredit'])],
         ], ['metode.required' => 'Pilih metode pembayaran.']);
 
-        // Pesanan yang sudah dibayar atau ditolak tidak boleh dibayar ulang
-        if ($order->status !== 'pending') {
+        // Pesanan yang sudah dibayar, menunggu verifikasi, atau ditolak tidak boleh dibayar ulang
+        if ($order->status !== 'pending' || $order->waktu_bayar !== null) {
             return redirect()->route('tiket.bayar', $order)->with('error', 'Pesanan ini sudah diproses.');
         }
 
-        // Simulasi pembayaran sukses
+        $autoConfirm = (bool) (Settings::get('system_settings')['auto_confirm_orders'] ?? true);
+
+        // Simulasi pembayaran sukses; jika auto_confirm_orders nonaktif, tunggu konfirmasi admin
         $order->update([
-            'status' => 'paid',
+            'status' => $autoConfirm ? 'paid' : 'pending',
             'metode_pembayaran' => $data['metode'],
             'waktu_bayar' => now(),
         ]);
 
-        $notifier->paymentReceived($order);
+        if ($autoConfirm) {
+            $notifier->paymentReceived($order);
 
-        return redirect()->route('tiket.bayar', $order)->with('paid', true);
+            return redirect()->route('tiket.bayar', $order)->with('paid', true);
+        }
+
+        return redirect()->route('tiket.bayar', $order)->with('awaiting_confirmation', true);
     }
 
     public function history(Request $request): View

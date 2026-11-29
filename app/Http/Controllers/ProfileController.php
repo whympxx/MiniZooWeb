@@ -23,10 +23,12 @@ class ProfileController extends Controller
 
         $data = $request->validate([
             'username' => ['nullable', 'string', 'min:3', 'max:50', Rule::unique('users', 'username')->ignore($user->id)],
+            'phone' => ['nullable', 'regex:/^\d{10,20}$/'],
             'old_password' => ['nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', Password::min(6)->mixedCase()->numbers()],
             'profile_picture' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif', 'max:5120'],
         ], [
+            'phone.regex' => 'Nomor telepon harus 10–20 digit angka.',
             'old_password.required_with' => 'Masukkan password lama untuk mengganti password.',
             'old_password.current_password' => 'Password lama salah.',
             'profile_picture.image' => 'Format foto tidak didukung.',
@@ -35,6 +37,10 @@ class ProfileController extends Controller
 
         if (! empty($data['username'])) {
             $user->username = $data['username'];
+        }
+
+        if (array_key_exists('phone', $data) && $request->has('phone')) {
+            $user->phone = $data['phone'];
         }
 
         if (! empty($data['password'])) {

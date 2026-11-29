@@ -17,7 +17,7 @@ class OrderNotifier
 {
     public function paymentReceived(Order $order): bool
     {
-        return $this->send($order, 'paid');
+        return Settings::notify('order_confirmation_email') && $this->send($order, 'paid');
     }
 
     public function confirmed(Order $order): bool

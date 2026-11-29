@@ -21,7 +21,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 });
 
-Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/dashboard', [PageController::class, 'dashboard'])->name('dashboard');
@@ -58,12 +58,14 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/orders/bulk', [AdminOrderController::class, 'bulk'])->name('orders.bulk');
         Route::post('/orders/export', [AdminOrderController::class, 'export'])->name('orders.export');
         Route::get('/orders/export/stats', [AdminOrderController::class, 'stats'])->name('orders.stats');
+        Route::post('/orders/check-in', [AdminOrderController::class, 'checkIn'])->name('orders.check-in');
         Route::post('/orders/auto-confirm', [AdminOrderController::class, 'autoConfirm'])->name('orders.auto-confirm');
         Route::get('/orders/{order}/details', [AdminOrderController::class, 'details'])->name('orders.details');
 
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
         Route::post('/settings', [SettingsController::class, 'update'])->name('settings.update');
         Route::post('/settings/backup', [SettingsController::class, 'backup'])->name('settings.backup');
+        Route::post('/settings/restore', [SettingsController::class, 'restore'])->name('settings.restore');
 
         Route::get('/download/{type}/{file}', DownloadController::class)
             ->where('file', '[A-Za-z0-9_.\-]+')

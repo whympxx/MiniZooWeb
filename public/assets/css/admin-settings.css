@@ -260,30 +260,6 @@ button:focus, input:focus, select:focus {
     }
 }
 
-/* Dark mode support (if needed) */
-@media (prefers-color-scheme: dark) {
-    .bg-white {
-        background-color: #1f2937;
-        color: #f9fafb;
-    }
-    
-    .text-gray-800 {
-        color: #f9fafb;
-    }
-    
-    .text-gray-600 {
-        color: #d1d5db;
-    }
-    
-    .border-gray-200 {
-        border-color: #374151;
-    }
-    
-    .bg-gray-50 {
-        background-color: #111827;
-    }
-}
-
 /* Enhanced form validation styles */
 input:invalid {
     border-color: #ef4444;
